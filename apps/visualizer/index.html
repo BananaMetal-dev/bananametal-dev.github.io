@@ -1,0 +1,323 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banana Visualizer | Banana Metal</title>
+  <link rel="icon" href="/favicon.568fbd7f.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.079c1521.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">BM</span>
+        <div class="brand-copy">
+          <p class="brand-kicker">Banana Metal</p>
+          <div class="brand-title-row">
+            <h1>Banana Visualizer</h1>
+            <span id="brandNote" class="brand-note"></span>
+          </div>
+        </div>
+      </div>
+      <nav class="topbar-actions" aria-label="project controls">
+        <div class="language-toggle" aria-label="Language">
+          <button id="languageJaButton" class="language-toggle-button" type="button">日本語</button>
+          <button id="languageEnButton" class="language-toggle-button" type="button">English</button>
+        </div>
+        <a id="appsLink" class="tool-button" href="/apps/">Apps</a>
+        <button id="loadProjectButton" class="tool-button" type="button"></button>
+        <button id="saveProjectButton" class="tool-button" type="button"></button>
+        <button id="resetProjectButton" class="tool-button" type="button"></button>
+      </nav>
+      <input id="projectFileInput" type="file" accept="application/json,.json" hidden>
+    </header>
+
+    <section id="workspace" class="workspace" style="--left-panel-width: 340px; --right-panel-width: 340px;">
+      <div
+        id="leftResizer"
+        class="workspace-resizer workspace-resizer-left"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize left menu"
+        tabindex="0"
+      ></div>
+
+      <aside class="sidebar">
+        <div class="panel-heading">
+          <span id="assetsHeading" class="heading-tag"></span>
+          <span id="assetsHeadingNote" class="heading-note"></span>
+        </div>
+
+        <section id="assetDrop" class="asset-group" aria-labelledby="assetsHeading">
+          <div class="asset-actions">
+            <button id="assetFileButton" type="button"></button>
+            <button id="assetFolderButton" type="button"></button>
+          </div>
+          <input id="assetFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp3,.wav,.ogg,.m4a" multiple hidden>
+          <input id="assetFolderInput" type="file" webkitdirectory directory multiple hidden>
+          <ul class="asset-list" aria-live="polite">
+            <li class="asset-summary">
+              <div class="asset-icon" aria-hidden="true">IMG</div>
+              <div class="asset-copy">
+                <strong id="imageAssetLabel"></strong>
+                <small id="imageAssetState">Not loaded</small>
+              </div>
+            </li>
+            <li class="asset-summary">
+              <div class="asset-icon" aria-hidden="true">AUD</div>
+              <div class="asset-copy">
+                <strong id="audioAssetLabel"></strong>
+                <small id="audioAssetState">Not loaded</small>
+              </div>
+            </li>
+          </ul>
+        </section>
+        <section id="watermarkDrop" class="asset-group" aria-labelledby="watermarkAssetLabel">
+          <div class="asset-summary">
+            <div class="asset-icon" aria-hidden="true">WM</div>
+            <div class="asset-copy">
+              <strong id="watermarkAssetLabel"></strong>
+              <small id="watermarkAssetState" aria-live="polite">Not loaded</small>
+            </div>
+          </div>
+          <div class="asset-actions">
+            <button id="watermarkFileButton" type="button"></button>
+          </div>
+          <input id="watermarkFileInput" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
+        </section>
+
+        <details class="collapsible-group" open>
+          <summary id="projectSummary" class="collapsible-trigger"></summary>
+          <div class="collapsible-content">
+            <div class="segmented">
+              <button id="timelineSilentButton" type="button"></button>
+              <button id="timelineAudioButton" type="button" class="active"></button>
+            </div>
+            <label class="field">
+              <span id="durationLabel"></span>
+              <input id="durationInput" type="number" min="0.3" max="3600" step="0.1">
+            </label>
+            <div class="export-range">
+              <label class="range-switch">
+                <span id="rangeLabel"></span>
+                <input type="checkbox" role="switch" id="rangeEnabled">
+              </label>
+              <label class="field">
+                <input type="text" id="rangeInput" aria-labelledby="rangeLabel" aria-describedby="rangeHint" autocomplete="off" spellcheck="false">
+              </label>
+              <small id="rangeHint" role="status"></small>
+            </div>
+          </div>
+        </details>
+
+        <details class="collapsible-group" open>
+          <summary id="canvasSummary" class="collapsible-trigger"></summary>
+          <div class="collapsible-content">
+            <div class="preset-field">
+              <span id="imageSizeLabel"></span>
+              <div class="preset-buttons" id="sizePresetButtons"></div>
+            </div>
+            <div class="preset-field">
+              <span id="aspectRatioLabel"></span>
+              <div class="preset-buttons aspect-buttons" id="aspectPresetButtons"></div>
+            </div>
+            <p id="canvasReadout" class="canvas-readout">720 x 720</p>
+            <label class="field">
+              <span id="frameRateLabel"></span>
+              <select id="fpsSelect">
+                <option value="1">1 fps</option>
+                <option value="5">5 fps</option>
+                <option value="10">10 fps</option>
+                <option value="20">20 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60" selected>60 fps</option>
+              </select>
+            </label>
+            <label class="field">
+              <span id="backgroundFitLabel"></span>
+              <div class="segmented">
+                <button id="fitCropButton" type="button"></button>
+                <button id="fitLetterboxButton" type="button" class="active"></button>
+              </div>
+            </label>
+            <label class="field">
+              <span id="backgroundZoomLabel"></span>
+              <input id="zoomInput" type="range" min="0.3" max="3" step="0.01">
+            </label>
+            <div class="transform-row">
+              <span id="zoomValue">1.00x</span>
+            </div>
+          </div>
+        </details>
+
+      </aside>
+
+      <div class="center">
+        <section class="preview-shell" aria-label="Preview">
+          <div class="preview-toolbar">
+            <span id="previewLabel"></span>
+            <input id="previewSeek" type="range" min="0" max="10" step="any" value="0" aria-label="再生位置">
+            <span id="previewTime">00:00 / 00:10</span>
+            <div class="preview-controls">
+              <button id="playButton" type="button"></button>
+              <button id="audioMuteButton" class="preview-audio-button" type="button" aria-pressed="false"></button>
+              <label class="audio-volume-control">
+                <span id="audioVolumeLabel"></span>
+                <input id="audioVolumeInput" type="range" min="0" max="100" step="1" value="100">
+                <output id="audioVolumeValue">100%</output>
+              </label>
+              <span id="previewReadout">720 x 720 / 60fps</span>
+            </div>
+          </div>
+          <div id="previewFrame" class="preview-frame">
+            <canvas
+              id="previewCanvas"
+              class="preview-canvas is-draggable"
+              width="720"
+              height="720"
+              tabindex="0"
+            ></canvas>
+            <div id="renderProgressOverlay" class="preview-render-overlay" role="status" aria-live="polite" hidden>
+              <span id="renderProgressPercent">0%</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <div
+        id="rightResizer"
+        class="workspace-resizer workspace-resizer-right"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize right menu"
+        tabindex="0"
+      ></div>
+
+      <aside class="inspector">
+        <div class="panel-heading">
+          <span id="renderHeading" class="heading-tag"></span>
+          <span id="renderHeadingNote" class="heading-note"></span>
+        </div>
+
+        <details class="collapsible-group" open>
+          <summary class="collapsible-trigger">
+            <span id="visualizerSummary"></span>
+            <small id="visualizerHint" class="summary-hint"></small>
+          </summary>
+          <div class="collapsible-content">
+            <label class="field">
+              <span id="visualizerShapeLabel"></span>
+              <select id="shapeSelect"></select>
+            </label>
+            <label class="field">
+              <span id="responseLabel"></span>
+              <select id="responseSelect"></select>
+            </label>
+            <label class="field">
+              <span id="colorLabel"></span>
+              <select id="colorSelect"></select>
+            </label>
+            <section id="reactorDesign" hidden></section>
+            <label class="field">
+              <span id="barCountLabel"></span>
+              <input id="barCountInput" type="range" min="24" max="256" step="1">
+            </label>
+            <div class="transform-row">
+              <span id="barCountValue">120</span>
+            </div>
+            <label class="field">
+              <span id="visualizerWidthLabel"></span>
+              <input id="visualizerWidthInput" type="range" min="0" max="100" step="1">
+            </label>
+            <div class="transform-row">
+              <span id="visualizerWidthValue">55%</span>
+            </div>
+            <label class="field">
+              <span id="visualizerHeightLabel"></span>
+              <input id="visualizerHeightInput" type="range" min="0" max="100" step="1">
+            </label>
+            <div class="transform-row">
+              <span id="visualizerHeightValue">55%</span>
+            </div>
+          </div>
+        </details>
+
+        <details class="collapsible-group">
+          <summary class="collapsible-trigger">
+            <span id="watermarkSummary"></span>
+            <small id="watermarkHint" class="summary-hint"></small>
+          </summary>
+          <div class="collapsible-content">
+            <label class="toggle-row">
+              <span id="watermarkToggleLabel"></span>
+              <input id="watermarkEnabledInput" type="checkbox">
+            </label>
+            <label class="field">
+              <span id="watermarkSizeLabel"></span>
+              <select id="watermarkSizeSelect">
+                <option value="large"></option>
+                <option value="medium"></option>
+                <option value="small"></option>
+              </select>
+            </label>
+            <label class="field">
+              <span id="watermarkOpacityLabel"></span>
+              <input id="watermarkOpacityInput" type="range" min="0" max="100" step="1" value="30">
+            </label>
+            <div class="transform-row">
+              <span id="watermarkOpacityValue">30%</span>
+            </div>
+            <div class="transform-row">
+              <span id="watermarkDragHint"></span>
+            </div>
+          </div>
+        </details>
+
+        <details class="collapsible-group" open>
+          <summary id="exportSummary" class="collapsible-trigger"></summary>
+          <div class="collapsible-content">
+            <div class="queue queue-inline" aria-label="Export status">
+              <button id="renderButton" class="tool-button primary queue-start" type="button"></button>
+              <a
+                id="downloadLink"
+                class="tool-button is-passive"
+                aria-disabled="true"
+                tabindex="-1"
+                download="banana-visualizer-output.webm"
+              ></a>
+              <button id="mp4Button" class="tool-button" type="button" disabled hidden></button>
+              <a
+                id="mp4DownloadLink"
+                class="tool-button is-passive"
+                aria-disabled="true"
+                tabindex="-1"
+                download="banana-visualizer-output.mp4"
+              ></a>
+              <button id="stopButton" class="tool-button" type="button" disabled hidden></button>
+            </div>
+            <label class="field">
+              <span id="outputNameLabel"></span>
+              <input id="outputNameInput" type="text">
+            </label>
+            <p class="canvas-readout" id="playbackText">00:00 / --:--</p>
+            <p id="statusText"></p>
+            <code id="resultMeta"></code>
+            <code id="mp4ResultMeta" hidden></code>
+            <video id="resultVideo" controls playsinline hidden></video>
+          </div>
+        </details>
+      </aside>
+    </section>
+  </main>
+
+  <audio id="audioElement" preload="auto" hidden></audio>
+  <script src="/shared-language.782ace65.js"></script>
+  <script src="mediabunny.4cf21d1d.js"></script>
+  <script src="webcodecs-renderer.d7898e9f.js"></script>
+  <script src="metal-reactor.21efe4d2.js"></script>
+  <script src="app.0fad56dc.js"></script>
+</body>
+</html>
+
