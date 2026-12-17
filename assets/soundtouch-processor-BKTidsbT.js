@@ -2059,4 +2059,3 @@ var SoundTouchProcessor = class extends SoundTouchProcessorBase {
 registerProcessor(PROCESSOR_NAME, SoundTouchProcessor);
 //#endregion
 
-//# sourceMappingURL=soundtouch-processor.js.map
