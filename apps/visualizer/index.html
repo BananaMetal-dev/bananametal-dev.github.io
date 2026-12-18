@@ -5,13 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banana Visualizer | Banana Metal</title>
   <link rel="icon" href="/favicon.568fbd7f.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.925cb1ed.css">
+  <link rel="stylesheet" href="styles.dfa96e4e.css">
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">BM</span>
+        <svg class="banana-emblem" viewBox="0 0 48 48" aria-hidden="true" fill="currentColor">
+          <path d="M31 3h6l-1 6C53 30 29 51 5 39l-3-4 4-2C24 35 32 22 33 10Z"/>
+          <path d="M6 36Q36 43 36 12" fill="none" stroke="var(--bg)" stroke-width="1.6"/>
+        </svg>
         <svg class="signal-mark" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round">
           <path d="M6 18v5m7-12v18m7-23v28m7-20v12m7-9v5"/>
         </svg>
@@ -33,6 +37,10 @@
         </button>
         <div id="themePicker" popover role="group" aria-labelledby="themeTitle">
           <strong id="themeTitle">画面テーマ</strong>
+          <button type="button" data-skin="wa" data-en="Japan">和風</button>
+          <button type="button" data-skin="cosmos" data-en="Space">宇宙</button>
+          <button type="button" data-skin="steam" data-en="Steampunk">スチームパンク</button>
+          <button type="button" data-skin="grove" data-en="Forest">森</button>
           <button type="button" data-skin="aurora">Aurora</button>
           <button type="button" data-skin="violet">Ultraviolet</button>
           <button type="button" data-skin="amber">Black Gold</button>
@@ -42,10 +50,18 @@
           <button id="languageJaButton" class="language-toggle-button" type="button">日本語</button>
           <button id="languageEnButton" class="language-toggle-button" type="button">English</button>
         </div>
-        <a id="appsLink" class="tool-button" href="/apps/">Apps</a>
-        <button id="loadProjectButton" class="tool-button" type="button"></button>
-        <button id="saveProjectButton" class="tool-button" type="button"></button>
-        <button id="resetProjectButton" class="tool-button" type="button"></button>
+        <a id="appsLink" class="tool-button" href="/apps/">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Apps</span>
+        </a>
+        <button id="loadProjectButton" class="tool-button" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19V5h7l2 2h8v3M3 19l3-9h16l-3 9z"/></svg><span></span>
+        </button>
+        <button id="saveProjectButton" class="tool-button" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3zM7 3v6h9V3M7 21v-8h10v8"/></svg><span></span>
+        </button>
+        <button id="resetProjectButton" class="tool-button" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg><span></span>
+        </button>
       </nav>
       <input id="projectFileInput" type="file" accept="application/json,.json" hidden>
     </header>
@@ -334,7 +350,7 @@
   <script src="mediabunny.4cf21d1d.js"></script>
   <script src="webcodecs-renderer.d7898e9f.js"></script>
   <script src="metal-reactor.21efe4d2.js"></script>
-  <script src="app.d196c07b.js"></script>
+  <script src="app.9c44926f.js"></script>
 </body>
 </html>
 
