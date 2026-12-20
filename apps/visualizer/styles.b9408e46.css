@@ -907,6 +907,15 @@ button:disabled {
   color: #9bdaed;
   pointer-events: none;
 }
+.sieve-effect {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding-top: 6px;
+}
+.sieve-effect label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.sieve-effect input[type=range] { grid-column: 1 / -1; width: 100%; }
+.sieve-effect input[type=checkbox] { width: 15px; height: 15px; margin: 0; }
 #reactorDesign:not([hidden]) {
   display: grid;
   gap: 4px;
