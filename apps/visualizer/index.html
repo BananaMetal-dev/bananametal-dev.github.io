@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banana Visualizer | Banana Metal</title>
   <link rel="icon" href="/favicon.568fbd7f.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.508aaa70.css">
+  <link rel="stylesheet" href="styles.e4c7b3bb.css">
 </head>
 <body>
   <main class="app-shell">
@@ -311,6 +311,14 @@
         <details class="collapsible-group" open>
           <summary id="exportSummary" class="collapsible-trigger"></summary>
           <div class="collapsible-content">
+            <div>
+              <label class="range-switch">
+                <span id="normalizeLabel">YouTube向け音量調整</span>
+                <input id="normalizeAudio" type="checkbox" role="switch" aria-describedby="normalizeHint"
+                  data-worker="./loudness--wzaHYZS.js">
+              </label>
+              <small id="normalizeHint" class="heading-note">−14 LUFS / −1 dBTP</small>
+            </div>
             <div class="queue queue-inline" aria-label="Export status">
               <button id="renderButton" class="tool-button primary queue-start" type="button"></button>
               <a
@@ -348,9 +356,9 @@
   <audio id="audioElement" preload="auto" hidden></audio>
   <script src="/shared-language.782ace65.js"></script>
   <script src="mediabunny.4cf21d1d.js"></script>
-  <script src="webcodecs-renderer.d7898e9f.js"></script>
+  <script src="webcodecs-renderer.b023edc1.js"></script>
   <script src="metal-reactor.a4ba2746.js"></script>
-  <script src="app.e671e416.js"></script>
+  <script src="app.f5afd8b5.js"></script>
 </body>
 </html>
 

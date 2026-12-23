@@ -530,7 +530,7 @@ button:disabled {
   font-weight: 650;
   cursor: pointer;
 }
-#rangeEnabled {
+:is(#rangeEnabled,#normalizeAudio) {
   appearance: none;
   margin: 0;
   width: 36px;
@@ -540,7 +540,7 @@ button:disabled {
   background: #38434a;
   cursor: pointer;
 }
-#rangeEnabled::before {
+:is(#rangeEnabled,#normalizeAudio)::before {
   content: "";
   display: block;
   margin: 2px;
@@ -549,8 +549,8 @@ button:disabled {
   border-radius: 50%;
   background: var(--text);
 }
-#rangeEnabled:checked { background: var(--accent); }
-#rangeEnabled:checked::before { transform: translateX(16px); background: var(--bg); }
+:is(#rangeEnabled,#normalizeAudio):checked { background: var(--accent); }
+:is(#rangeEnabled,#normalizeAudio):checked::before { transform: translateX(16px); background: var(--bg); }
 #rangeInput { font-size: 13px; font-variant-numeric: tabular-nums; }
 #rangeInput::placeholder { color: var(--muted); font-weight: 400; font-size: 12px; }
 #rangeInput:focus::placeholder { color: transparent; }
