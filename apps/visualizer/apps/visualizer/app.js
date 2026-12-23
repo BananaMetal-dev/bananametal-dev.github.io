@@ -976,7 +976,7 @@
         opacity: 30
       },
       export: {
-        normalizeAudio: false,
+        normalizeAudio: true,
         outputName: "banana-visualizer-output.webm"
       }
     };
