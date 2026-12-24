@@ -1210,17 +1210,38 @@ const MetalReactor = (() => {
         const u=tau*i/(4*n), b=1.36*(2*j/rows-1);
         const h=Math.cosh(b), s=Math.sinh(b), p=points.length;
         points.push([...root(Math.cos(u)*h,-Math.sin(u)*s,k),
-          ...root(Math.sin(u)*h,Math.cos(u)*s,l),0,0,0]);
-        if (i && j) faces.push({a:p,b:p-1,c:p-rows-2,d:p-rows-1,hue,z:0});
+          ...root(Math.sin(u)*h,Math.cos(u)*s,l),0,0,0,j,0]);
+        if (i && j) faces.push({a:p,b:p-1,c:p-rows-2,d:p-rows-1,hue,z:0,
+          rim:j===1 ? -1 : j===rows ? 1 : 0});
       }
     }
-    return {n,points,faces};
+    return {n,points,faces,rows};
+  }
+
+  // Rebuild travelling waves from recent attacks, so scrubbing needs no simulation state.
+  function calabiWaves(track,time,rows,bass) {
+    const waves = new Float32Array(rows+1);
+    const frame = Math.floor(time*hz);
+    for (let j=0;j<=rows;j++) {
+      const r = Math.abs(2*j/rows-1);
+      let wave = .42*bass*Math.sin(tau*(time*1.7-r*1.25));
+      for (let age=0;age<=Math.min(frame,48);age++) {
+        const index = (frame-age)*stride;
+        const hit = track ? track.data[index+3] : (frame-age)%36===0 && frame>age ? .6 : 0;
+        if (!hit) continue;
+        const distance = (time-(frame-age)/hz)*1.9-r;
+        const strength = track ? .55+.65*unit(track.data[index]) : 1;
+        wave += hit*strength*Math.exp(-15*distance*distance)*Math.cos(distance*12);
+      }
+      waves[j] = Math.tanh(wave*1.4);
+    }
+    return waves;
   }
 
   function drawCalabi(ctx, box, track, time, params, mono, profile={}, fallback) {
-    const n = Math.round(4+12*unit(((params.barCount || 96)-24)/232));
+    const n = Math.round(6+12*unit(((params.barCount || 96)-24)/232));
     if (mesh?.n !== n) mesh = calabiMesh(n);
-    const {points,faces} = mesh;
+    const {points,faces,rows} = mesh;
     const frame = Math.floor(time*hz);
     function energy(i,gain) {
       let value = 0;
@@ -1238,12 +1259,20 @@ const MetalReactor = (() => {
     const angle=(params.calabiAngle ?? 38)*tau/360 + mid*.38;
     const yaw=.52+time*.24, pitch=-.37+.28*Math.sin(time*.33);
     const ca=Math.cos(angle), sa=Math.sin(angle), cy=Math.cos(yaw), sy=Math.sin(yaw);
-    const cp=Math.cos(pitch), sp=Math.sin(pitch), scale=.204+.042*bass;
+    const cp=Math.cos(pitch), sp=Math.sin(pitch), scale=.204+.028*bass;
+    const waves=calabiWaves(track,time,rows,bass);
+    const flutter=.08*mid+.11*air;
     for (const p of points) {
       const z=p[1]*ca+p[3]*sa, q=z*cy-p[0]*sy;
-      p[4]=(p[0]*cy+z*sy)*box.width*scale;
-      p[5]=(q*sp-p[2]*cp)*box.height*scale;
-      p[6]=q*cp+p[2]*sp;
+      const x=p[0]*cy+z*sy, y=q*sp-p[2]*cp, depth=q*cp+p[2]*sp;
+      const rim=(2*p[7]/rows-1)**4;
+      const ripple=waves[p[7]];
+      const bend=flutter*rim*Math.sin(6*x+4*y+3*depth-time*10);
+      const stretch=1+.105*ripple+bend;
+      p[4]=x*stretch*box.width*scale;
+      p[5]=(y*stretch+.09*ripple*Math.sin(depth*2))*box.height*scale;
+      p[6]=depth+.16*ripple+bend;
+      p[8]=ripple;
     }
     for (const f of faces) f.z=(points[f.a][6]+points[f.c][6])*.5;
     faces.sort((a,b)=>a.z-b.z || a.a-b.a);
@@ -1256,9 +1285,21 @@ const MetalReactor = (() => {
       ctx.beginPath();
       ctx.moveTo(a[4],a[5]); ctx.lineTo(b[4],b[5]);
       ctx.lineTo(c[4],c[5]); ctx.lineTo(d[4],d[5]); ctx.closePath();
-      ctx.fillStyle=`hsl(${f.hue} ${mono ? 0 : 68}% ${Math.round(43+15*f.z+9*air)}%)`;
+      const crest=(a[8]+b[8])*.5;
+      ctx.fillStyle=`hsl(${f.hue} ${mono ? 0 : 68}% ${Math.round(43+15*f.z+7*air+26*crest)}%)`;
       ctx.fill();
       ctx.stroke();
+      if (f.rim && flutter>.005) {
+        const start=f.rim>0 ? a : b, end=f.rim>0 ? d : c;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(start[4],start[5]); ctx.lineTo(end[4],end[5]);
+        ctx.lineCap="round";
+        ctx.lineWidth*=1.5+air*2;
+        ctx.strokeStyle=`rgba(255,255,255,${unit(flutter*6)})`;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
