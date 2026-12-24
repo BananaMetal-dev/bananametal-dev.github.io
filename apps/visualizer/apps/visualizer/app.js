@@ -230,6 +230,12 @@
         defaults: { barCount: 48, topLine: false }
       },
       {
+        id: "calabi_yau",
+        kind: "visualizer_shape",
+        label: { ja: "カラビ・ヤウ（Calabi–Yau）", en: "Calabi–Yau" },
+        defaults: { barCount: 96, topLine: false }
+      },
+      {
         id: "low_end_emphasis",
         kind: "response_profile",
         label: { ja: "低域強調", en: "Low-End Emphasis" },
@@ -477,7 +483,7 @@
   ];
 
   function usesScore(id) {
-    return ["metal_reactor","black_hole","white_hole","sol","pendulum","wave_sieve"].includes(id);
+    return ["metal_reactor","black_hole","white_hole","sol","pendulum","wave_sieve","calabi_yau"].includes(id);
   }
 
   function designKey() {
@@ -587,6 +593,19 @@
     if (designPanel.hidden) return;
     const en = currentLanguage === "en";
     const panelKey = currentLanguage + visual.shapeId;
+    if (visual.shapeId === "calabi_yau") {
+      els.barCountLabel.textContent = en ? "Mesh detail" : "網目の精細度";
+      els.colorSelect.querySelector('[value="white_ice_blue"]').textContent = en ? "Prism" : "プリズム";
+      if (designLanguage !== panelKey) {
+        designLanguage = panelKey;
+        designPanel.innerHTML = `<label class="field"><span>${en ? "Projection angle" : "投影角"}<output></output></span>
+          <input id="calabiAngle" type="range" min="0" max="180"></label>`;
+      }
+      const angle = designPanel.querySelector("input");
+      angle.value = visual.parameters.calabiAngle ?? 38;
+      designPanel.querySelector("output").value = angle.value + "°";
+      return;
+    }
     if (sieve) return syncSieve(en, panelKey, visual.parameters.sieve);
     if (designLanguage !== panelKey) {
       designLanguage = panelKey;
@@ -738,6 +757,12 @@
     drawPreview();
   });
   designPanel.addEventListener("input", ({target}) => {
+    if (target.id === "calabiAngle") {
+      state.project.visualizer.parameters.calabiAngle = target.valueAsNumber;
+      syncDesign();
+      drawPreview();
+      return;
+    }
     if (target.id === "sieveMode" || target.dataset.sieve) {
       const settings = state.project.visualizer.parameters.sieve ??= {};
       if (target.id === "sieveMode") settings.mode = target.value;
@@ -2370,7 +2395,12 @@
     const accent = typeof color.accent === "string" ? color.accent : "#ddf6ff";
     const peak = typeof color.peak === "string" ? color.peak : "#ffffff";
     if (usesScore(state.project.visualizer.shapeId)) {
-      if (state.project.visualizer.shapeId === "wave_sieve" && (!file || track)) {
+      if (state.project.visualizer.shapeId === "calabi_yau") {
+        const visual = state.project.visualizer;
+        MetalReactor.drawCalabi(ctx, readVisualizerBounds(width,height), track, renderTime || 0,
+          visual.parameters, visual.colorId === "monochrome", getEntry(visual.responseProfileId)?.defaults,
+          file && !track ? readVisualizerValues(renderTime, renderAudioBuffer) : null);
+      } else if (state.project.visualizer.shapeId === "wave_sieve" && (!file || track)) {
         const visual = state.project.visualizer;
         MetalReactor.drawSieve(ctx, readVisualizerBounds(width, height), track, renderTime || 0,
           visual.parameters.barCount, visual.colorId === "monochrome", getEntry(visual.responseProfileId)?.defaults,
@@ -3338,7 +3368,7 @@
     if (!Number.isFinite(loadedProject.watermark.positionY)) loadedProject.watermark.positionY = 0.84;
     delete loadedProject.watermark.position;
     const parameters = loadedProject.visualizer.parameters;
-    for (const key of ["blackHoleInclination", "whiteHoleInclination", "solInclination", "blackHoleInclinationY", "whiteHoleInclinationY", "solInclinationY"]) {
+    for (const key of ["calabiAngle", "blackHoleInclination", "whiteHoleInclination", "solInclination", "blackHoleInclinationY", "whiteHoleInclinationY", "solInclinationY"]) {
       if (Number.isFinite(parameters[key])) parameters[key] = clamp(Math.round(parameters[key]), 0, 180);
       else delete parameters[key];
     }

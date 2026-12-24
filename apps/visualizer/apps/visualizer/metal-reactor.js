@@ -1196,5 +1196,72 @@ const MetalReactor = (() => {
     ctx.restore();
   }
 
-  return {prepare, draw, drawSieve, voices, cached: file => cache.has(file)};
+  // Cache the 25 paired branches of z1^5 + z2^5 = 1 independently of projection.
+  let mesh;
+  function calabiMesh(n) {
+    const points = [], faces = [], rows = Math.round(n*2/3)*2;
+    function root(x,y,k) {
+      const r = Math.hypot(x,y)**.4, a = .4*Math.atan2(y,x)+tau*k/5;
+      return [r*Math.cos(a),r*Math.sin(a)];
+    }
+    for (let k=0;k<5;k++) for (let l=0;l<5;l++) {
+      const hue = (169+29*k+13*l)%360;
+      for (let i=0;i<=n;i++) for (let j=0;j<=rows;j++) {
+        const u=tau*i/(4*n), b=1.36*(2*j/rows-1);
+        const h=Math.cosh(b), s=Math.sinh(b), p=points.length;
+        points.push([...root(Math.cos(u)*h,-Math.sin(u)*s,k),
+          ...root(Math.sin(u)*h,Math.cos(u)*s,l),0,0,0]);
+        if (i && j) faces.push({a:p,b:p-1,c:p-rows-2,d:p-rows-1,hue,z:0});
+      }
+    }
+    return {n,points,faces};
+  }
+
+  function drawCalabi(ctx, box, track, time, params, mono, profile={}, fallback) {
+    const n = Math.round(4+12*unit(((params.barCount || 96)-24)/232));
+    if (mesh?.n !== n) mesh = calabiMesh(n);
+    const {points,faces} = mesh;
+    const frame = Math.floor(time*hz);
+    function energy(i,gain) {
+      let value = 0;
+      if (track) {
+        for (let age=0;age<12 && age<=frame;age++) {
+          value = Math.max(value,(track.data[(frame-age)*stride+i] || 0)*Math.exp(-age/6));
+        }
+      } else if (fallback) {
+        const band = fallback.slice(Math.floor(i*fallback.length/3),Math.floor((i+1)*fallback.length/3));
+        value = Math.max(0,...band);
+      } else value = .15*(1-Math.cos(time*(2+i)));
+      return unit(value*(gain ?? 1));
+    }
+    const bass=energy(0,profile.lowGain), mid=energy(1,profile.midGain), air=energy(2,profile.highGain);
+    const angle=(params.calabiAngle ?? 38)*tau/360 + mid*.38;
+    const yaw=.52+time*.24, pitch=-.37+.28*Math.sin(time*.33);
+    const ca=Math.cos(angle), sa=Math.sin(angle), cy=Math.cos(yaw), sy=Math.sin(yaw);
+    const cp=Math.cos(pitch), sp=Math.sin(pitch), scale=.204+.042*bass;
+    for (const p of points) {
+      const z=p[1]*ca+p[3]*sa, q=z*cy-p[0]*sy;
+      p[4]=(p[0]*cy+z*sy)*box.width*scale;
+      p[5]=(q*sp-p[2]*cp)*box.height*scale;
+      p[6]=q*cp+p[2]*sp;
+    }
+    for (const f of faces) f.z=(points[f.a][6]+points[f.c][6])*.5;
+    faces.sort((a,b)=>a.z-b.z || a.a-b.a);
+    ctx.save();
+    ctx.translate(box.x+box.width/2,box.y+box.height/2);
+    ctx.lineWidth=Math.max(.55,Math.min(box.width,box.height)*.0013);
+    ctx.strokeStyle=air>.25 ? `rgba(231,252,255,${(air-.25)*.84})` : `rgba(7,16,39,${.44-air*1.76})`;
+    for (const f of faces) {
+      const a=points[f.a], b=points[f.b], c=points[f.c], d=points[f.d];
+      ctx.beginPath();
+      ctx.moveTo(a[4],a[5]); ctx.lineTo(b[4],b[5]);
+      ctx.lineTo(c[4],c[5]); ctx.lineTo(d[4],d[5]); ctx.closePath();
+      ctx.fillStyle=`hsl(${f.hue} ${mono ? 0 : 68}% ${Math.round(43+15*f.z+9*air)}%)`;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  return {prepare, draw, drawSieve, drawCalabi, voices, cached: file => cache.has(file)};
 })();
