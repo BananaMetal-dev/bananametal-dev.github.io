@@ -1199,7 +1199,7 @@ const MetalReactor = (() => {
   // Cache the 25 paired branches of z1^5 + z2^5 = 1 independently of projection.
   let mesh;
   function calabiMesh(n) {
-    const points = [], faces = [], rows = Math.round(n*2/3)*2;
+    const points = [], faces = [], rims = [], rows = Math.round(n*2/3)*2;
     function root(x,y,k) {
       const r = Math.hypot(x,y)**.4, a = .4*Math.atan2(y,x)+tau*k/5;
       return [r*Math.cos(a),r*Math.sin(a)];
@@ -1211,11 +1211,56 @@ const MetalReactor = (() => {
         const h=Math.cosh(b), s=Math.sinh(b), p=points.length;
         points.push([...root(Math.cos(u)*h,-Math.sin(u)*s,k),
           ...root(Math.sin(u)*h,Math.cos(u)*s,l),0,0,0,j,0]);
+        if (j===0 || j===rows) rims.push({point:points[p],hue});
         if (i && j) faces.push({a:p,b:p-1,c:p-rows-2,d:p-rows-1,hue,z:0,
           rim:j===1 ? -1 : j===rows ? 1 : 0});
       }
     }
-    return {n,points,faces,rows};
+    return {n,points,faces,rows,rims};
+  }
+
+  // A fixed seed per attack keeps bursts identical across frame rates and seeks.
+  function calabiBursts(ctx,box,track,time,params,mono,glow,fallbackLevel) {
+    const amount=(params.calabiParticles ?? 100)/100;
+    const size=Math.min(box.width,box.height)*(params.calabiSize ?? 100)/100;
+    if (!amount || !size) return;
+    const reach=(params.calabiDistance ?? 100)/100;
+    const frame=Math.floor(time*hz);
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.lineCap="round";
+    for (let f=frame;f>=Math.max(0,frame-48);f--) {
+      const hit=track ? track.data[f*stride+3] : f%36===0 && f>0 ? fallbackLevel : 0;
+      if (!hit) continue;
+      const age=time-f/hz;
+      let seed=(f+1)*7919;
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      const count=Math.round((12+36*hit)*amount);
+      for (let i=0;i<count;i++) {
+        const {point:p,hue}=mesh.rims[Math.floor(random()*mesh.rims.length)];
+        const life=age/(.36+.44*random());
+        const angle=Math.atan2(p[5],p[4])+(random()-.5)*1.5;
+        const speed=(.15+.32*random())*(.6+.4*hit)*reach;
+        const radius=size*(.0014+.0038*random())*(1-life);
+        if (life>=1) continue;
+        const dx=Math.cos(angle)*box.width*speed, dy=Math.sin(angle)*box.height*speed;
+        const travel=life*(2-life);
+        const x=p[4]+dx*travel, y=p[5]+dy*travel;
+        const tail=Math.min(travel,.065*(1-life));
+        ctx.globalAlpha=(1-life)*(.6+.4*hit);
+        ctx.strokeStyle=`hsl(${hue} ${mono ? 0 : 94}% ${58+14*glow}%)`;
+        ctx.lineWidth=radius*1.4;
+        ctx.beginPath();
+        ctx.moveTo(x-dx*tail,y-dy*tail);
+        ctx.lineTo(x,y);
+        ctx.stroke();
+        ctx.fillStyle=glow ? "#fff" : ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.arc(x,y,radius,0,tau);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   // Rebuild travelling waves from recent attacks, so scrubbing needs no simulation state.
@@ -1261,13 +1306,17 @@ const MetalReactor = (() => {
     const ca=Math.cos(angle), sa=Math.sin(angle), cy=Math.cos(yaw), sy=Math.sin(yaw);
     const cp=Math.cos(pitch), sp=Math.sin(pitch), scale=.204+.028*bass;
     const waves=calabiWaves(track,time,rows,bass);
+    const edge=(params.calabiEdge ?? 100)/100;
+    const strength=(params.calabiRipple ?? 100)/100;
+    const glow=(params.calabiGlow ?? 100)/100;
+    const light=air*glow;
     const flutter=.08*mid+.11*air;
     for (const p of points) {
       const z=p[1]*ca+p[3]*sa, q=z*cy-p[0]*sy;
       const x=p[0]*cy+z*sy, y=q*sp-p[2]*cp, depth=q*cp+p[2]*sp;
       const rim=(2*p[7]/rows-1)**4;
-      const ripple=waves[p[7]];
-      const bend=flutter*rim*Math.sin(6*x+4*y+3*depth-time*10);
+      const ripple=waves[p[7]]*strength;
+      const bend=edge*flutter*rim*Math.sin(6*x+4*y+3*depth-time*10);
       const stretch=1+.105*ripple+bend;
       p[4]=x*stretch*box.width*scale;
       p[5]=(y*stretch+.09*ripple*Math.sin(depth*2))*box.height*scale;
@@ -1279,28 +1328,29 @@ const MetalReactor = (() => {
     ctx.save();
     ctx.translate(box.x+box.width/2,box.y+box.height/2);
     ctx.lineWidth=Math.max(.55,Math.min(box.width,box.height)*.0013);
-    ctx.strokeStyle=air>.25 ? `rgba(231,252,255,${(air-.25)*.84})` : `rgba(7,16,39,${.44-air*1.76})`;
+    ctx.strokeStyle=light>.25 ? `rgba(231,252,255,${unit((light-.25)*.84)})` : `rgba(7,16,39,${.44-light*1.76})`;
     for (const f of faces) {
       const a=points[f.a], b=points[f.b], c=points[f.c], d=points[f.d];
       ctx.beginPath();
       ctx.moveTo(a[4],a[5]); ctx.lineTo(b[4],b[5]);
       ctx.lineTo(c[4],c[5]); ctx.lineTo(d[4],d[5]); ctx.closePath();
       const crest=(a[8]+b[8])*.5;
-      ctx.fillStyle=`hsl(${f.hue} ${mono ? 0 : 68}% ${Math.round(43+15*f.z+7*air+26*crest)}%)`;
+      ctx.fillStyle=`hsl(${f.hue} ${mono ? 0 : 68}% ${Math.round(43+15*f.z+7*light+26*crest)}%)`;
       ctx.fill();
       ctx.stroke();
-      if (f.rim && flutter>.005) {
+      if (f.rim && flutter*glow>.005) {
         const start=f.rim>0 ? a : b, end=f.rim>0 ? d : c;
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(start[4],start[5]); ctx.lineTo(end[4],end[5]);
         ctx.lineCap="round";
-        ctx.lineWidth*=1.5+air*2;
-        ctx.strokeStyle=`rgba(255,255,255,${unit(flutter*6)})`;
+        ctx.lineWidth*=1.5+light*2;
+        ctx.strokeStyle=`rgba(255,255,255,${unit(flutter*6*glow)})`;
         ctx.stroke();
         ctx.restore();
       }
     }
+    calabiBursts(ctx,box,track,time,params,mono,glow,fallback ? bass : .8);
     ctx.restore();
   }
 

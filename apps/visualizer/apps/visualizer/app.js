@@ -577,6 +577,16 @@
     return {...settings,main,accent};
   }
 
+  const calabiFields = [
+    ["calabiAngle","投影角","Projection angle",180,38],
+    ["calabiEdge","フチの波打ち","Edge waves",200,100],
+    ["calabiRipple","面の波紋","Surface ripples",200,100],
+    ["calabiGlow","発光の強さ","Glow",200,100],
+    ["calabiParticles","粒子の量","Particle count",200,100],
+    ["calabiDistance","粒子の飛距離","Travel distance",200,100],
+    ["calabiSize","粒子の大きさ","Particle size",300,100]
+  ];
+
   function syncDesign() {
     const visual = state.project.visualizer;
     const pendulum = visual.shapeId === "pendulum";
@@ -598,12 +608,16 @@
       els.colorSelect.querySelector('[value="white_ice_blue"]').textContent = en ? "Prism" : "プリズム";
       if (designLanguage !== panelKey) {
         designLanguage = panelKey;
-        designPanel.innerHTML = `<label class="field"><span>${en ? "Projection angle" : "投影角"}<output></output></span>
-          <input id="calabiAngle" type="range" min="0" max="180"></label>`;
+        designPanel.innerHTML = `<div class="reactor-heading"><strong>Calabi–Yau</strong>
+          <button type="button" id="reactorReset">${en ? "Reset" : "初期化"}</button></div>` +
+          calabiFields.map(([key,ja,label,max]) => `<label class="field"><span>${en ? label : ja}<output for="${key}"></output></span>
+          <input id="${key}" type="range" min="0" max="${max}"></label>`).join("");
       }
-      const angle = designPanel.querySelector("input");
-      angle.value = visual.parameters.calabiAngle ?? 38;
-      designPanel.querySelector("output").value = angle.value + "°";
+      for (const [key,,,,initial] of calabiFields) {
+        const input = designPanel.querySelector("#"+key);
+        input.value = visual.parameters[key] ?? initial;
+        designPanel.querySelector(`output[for="${key}"]`).value = input.value + (key==="calabiAngle" ? "°" : "%");
+      }
       return;
     }
     if (sieve) return syncSieve(en, panelKey, visual.parameters.sieve);
@@ -710,6 +724,12 @@
   designPanel.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
+    if (state.project.visualizer.shapeId === "calabi_yau") {
+      for (const [key] of calabiFields) delete state.project.visualizer.parameters[key];
+      syncDesign();
+      drawPreview();
+      return;
+    }
     if (state.project.visualizer.shapeId === "wave_sieve") {
       delete state.project.visualizer.parameters.sieve;
       syncDesign();
@@ -757,8 +777,8 @@
     drawPreview();
   });
   designPanel.addEventListener("input", ({target}) => {
-    if (target.id === "calabiAngle") {
-      state.project.visualizer.parameters.calabiAngle = target.valueAsNumber;
+    if (calabiFields.some(([key]) => key === target.id)) {
+      state.project.visualizer.parameters[target.id] = target.valueAsNumber;
       syncDesign();
       drawPreview();
       return;
@@ -3368,7 +3388,11 @@
     if (!Number.isFinite(loadedProject.watermark.positionY)) loadedProject.watermark.positionY = 0.84;
     delete loadedProject.watermark.position;
     const parameters = loadedProject.visualizer.parameters;
-    for (const key of ["calabiAngle", "blackHoleInclination", "whiteHoleInclination", "solInclination", "blackHoleInclinationY", "whiteHoleInclinationY", "solInclinationY"]) {
+    for (const [key,,,max] of calabiFields) {
+      if (Number.isFinite(parameters[key])) parameters[key] = clamp(Math.round(parameters[key]),0,max);
+      else delete parameters[key];
+    }
+    for (const key of ["blackHoleInclination", "whiteHoleInclination", "solInclination", "blackHoleInclinationY", "whiteHoleInclinationY", "solInclinationY"]) {
       if (Number.isFinite(parameters[key])) parameters[key] = clamp(Math.round(parameters[key]), 0, 180);
       else delete parameters[key];
     }
