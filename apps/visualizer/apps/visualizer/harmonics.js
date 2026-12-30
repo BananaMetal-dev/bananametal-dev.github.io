@@ -24,6 +24,8 @@ const Harmonics = (() => {
       ["tube","トーラスの太さ","Tube width",100,20,125,"%"],
       ["lift","格子の浮き上がり","Cell lift",100,0,200,"%"],
       ["wave","陰陽の波打ち","Boundary waves",100,0,200,"%"],
+      ["spring","ドーナツに戻る力（Auto）","Return force (Auto)",100,10,200,"%"],
+      ["sensitivity","歌声への反応感度（Auto）","Vocal sensitivity (Auto)",100,0,200,"%"],
       ["morph","歌声による伸び（Auto）","Vocal stretch (Auto)",100,0,150,"%"],
       ["glow","発光","Glow",100,0,200,"%"],["trail","光の残像","Afterglow",60,0,150,"%"],
       ["amount","粒子の量","Particles",100,0,200,"%"],["distance","粒子の飛距離","Reach",100,0,200,"%"],
@@ -81,6 +83,7 @@ const Harmonics = (() => {
       if(key==="seconds") input.disabled=id==="electron"?s.step!==1:!s.cycle;
       if(key==="leftSize") input.disabled=!s.showLeft;
       if(key==="rightSize") input.disabled=!s.showRight;
+      if(["spring","sensitivity","morph"].includes(key)) input.disabled=s.mode!==0;
       if(key==="palette" || key==="cycle") input.disabled=visual.colorId==="monochrome";
     }
   }
@@ -133,13 +136,37 @@ const Harmonics = (() => {
     line(ctx,x,y,r,g);
   }
 
+  const springs=new WeakMap();
+  function vocalStretch(track,s,t){
+    if(!track?.vocalDrive || !s.sensitivity) return 0;
+    let cached=springs.get(track);
+    if(!cached || cached.spring!==s.spring || cached.sensitivity!==s.sensitivity){
+      // Simulate at score rate, independent of preview/export FPS and seek order.
+      const samples=new Float32Array(track.vocalDrive.length);
+      const force=s.spring*.01, gain=s.sensitivity*.01;
+      const damping=.48*Math.sqrt(force);
+      let position=0,velocity=0;
+      for(let f=0;f<samples.length;f++){
+        const input=track.vocalDrive[f];
+        const target=clamp(input*gain*gain-.12*Math.max(0,1-gain));
+        if(target<position) velocity+=.115*force*(target-position)-damping*velocity;
+        else velocity+=.115*(target-position)-.48*velocity;
+        position+=velocity;
+        if(position<0) position=velocity=0;
+        samples[f]=clamp(position);
+      }
+      cached={samples,spring:s.spring,sensitivity:s.sensitivity};
+      springs.set(track,cached);
+    }
+    return cached.samples[Math.floor(t*60)] ?? 0;
+  }
+
   function yin(ctx,s,a,t,track,count,mono){
     const palette=mono?1:(s.palette+(s.cycle?Math.floor(t/s.seconds):0))%palettes.length;
     const [,dark,bright,gold]=palettes[palette];
     const notes=notesAt(track,t,s.trail);
     const spin=t*s.spin*.0026;
-    const pull=track ? (track.stretch?.[Math.floor(t*60)] ?? 0) : 0;
-    const stretch=s.mode ? 0 : clamp(s.morph*.01*pull);
+    const stretch=s.mode ? 0 : clamp(s.morph*.01*vocalStretch(track,s,t));
     const unfold=s.mode ? Number(s.mode!==1) : stretch*.72;
     const star=s.mode ? Number(s.mode===2) : stretch*.65;
     const ax=s.x*tau/360+(s.mode ? unfold*.95 : stretch*.72), ay=s.y*tau/360;

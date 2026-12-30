@@ -28,8 +28,8 @@ const MetalReactor = (() => {
     const win = Float32Array.from({length:n}, (_, i) => 0.5 - 0.5 * Math.cos(tau * i / n));
     const re = new Float32Array(n), im = new Float32Array(n);
     const leftRe=new Float32Array(160), leftIm=new Float32Array(160);
-    const stretch=new Float32Array(frames);
-    let baseline=0, articulation=0, displacement=0, speed=0;
+    const vocalDrive=new Float32Array(frames);
+    let baseline=0, articulation=0;
     const edges = Array.from({length:bands+1}, (_, i) =>
       Math.min(n/2, Math.max(i+1, Math.round(40 * 270 ** (i / bands) * n / audio.sampleRate))));
     const mean = new Float32Array(2 * bands);
@@ -110,11 +110,8 @@ const MetalReactor = (() => {
       const onset=Math.max(0,voice-baseline);
       baseline+=(voice-baseline)*.075;
       articulation=Math.max(onset,articulation*.78);
-      // Damped spring at a fixed 60 Hz. No previous rendered frame is needed on seek.
-      const pull=unit(.55*voice+1.45*articulation);
-      speed+=.115*(pull-displacement)-.48*speed;
-      displacement+=speed;
-      stretch[f]=unit(displacement);
+      // Preserve the unsaturated envelope so sensitivity can change without another FFT.
+      vocalDrive[f]=.55*voice+1.45*articulation;
       const energy = bass * 0.35 + mid * 0.45 + air * 0.2;
       slow += (energy - slow) * (f < 30 ? 0.1 : 0.009);
       data[p] = bass;
@@ -137,7 +134,7 @@ const MetalReactor = (() => {
       future += (data[p] - future) * 0.075;
       data[p] -= Math.max(0, future - data[p] - 0.14) * 0.8;
     }
-    return { data, frames, pitches, stretch };
+    return { data, frames, pitches, vocalDrive };
   }
 
   // Half contours run from the lower centre to the crown. Sample by distance
