@@ -33,7 +33,14 @@ const Harmonics = (() => {
       ["step","切替方法","Advance",0,0,2,["Beat","Timer","Manual"]],
       ["index","開始位置","Starting position",1,1,118,""],
       ["seconds","切替間隔","Interval",1,1,15,"s"],spin,
-      ["pulse","脈動","Pulse",100,0,200,"%"],["spark","きらめき","Sparkle",100,0,200,"%"],opacity
+      ["orbitSize","中央の図形サイズ","Orbital size",145,25,250,"%"],
+      ["showLeft","左の数値を表示","Show electron count",true,0,1,"toggle"],
+      ["leftSize","左の数値サイズ","Left readout size",100,40,200,"%"],
+      ["showRight","右の数値を表示","Show radius",true,0,1,"toggle"],
+      ["rightSize","右の数値サイズ","Right readout size",100,40,200,"%"],
+      ["pulse","脈動","Pulse",100,0,200,"%"],["spark","きらめき","Sparkle",100,0,200,"%"],
+      ["blink","粒子の点滅","Particle blink",100,0,200,"%"],
+      ["drift","粒子の揺らぎ","Particle motion",100,0,200,"%"],opacity
     ]
   };
   const defaults={};
@@ -45,7 +52,7 @@ const Harmonics = (() => {
       params[id]={};
       for(const [key,,,initial,min,max] of list){
         const value=saved[key];
-        params[id][key]=typeof initial==="boolean" ? value===true :
+        params[id][key]=typeof initial==="boolean" ? (typeof value==="boolean" ? value : initial) :
           Number.isFinite(value) ? Math.min(max,Math.max(min,Math.round(value))) : initial;
       }
     }
@@ -72,6 +79,8 @@ const Harmonics = (() => {
       else input.value=s[key];
       if(input.type==="range") input.parentElement.querySelector("output").value=s[key]+unit;
       if(key==="seconds") input.disabled=id==="electron"?s.step!==1:!s.cycle;
+      if(key==="leftSize") input.disabled=!s.showLeft;
+      if(key==="rightSize") input.disabled=!s.showRight;
       if(key==="palette" || key==="cycle") input.disabled=visual.colorId==="monochrome";
     }
   }
@@ -280,7 +289,10 @@ const Harmonics = (() => {
     const color=mono?"#ffffff":["#ffd580","#ff688f","#9a90ff","#42e6d0"][kind];
     const yaw=t*s.spin*.004, tilt=.21+.22*sin(yaw*.6);
     const cx=cos(tilt),sx=sin(tilt),cy=cos(yaw),sy=sin(yaw);
-    const scale=215*(1+(.18*a.low+.21*a.hit)*s.pulse*.01);
+    const zoom=s.orbitSize*.01;
+    const scale=215*zoom*(1+(.18*a.low+.21*a.hit)*s.pulse*.01);
+    const blink=s.blink*.01*clamp(.8*a.high+.65*a.snap+.55*a.hit);
+    const drift=s.drift*.01*(.045*a.mid+.045*a.low+.065*a.hit);
     const layers=Math.min(e,max/2);
     const n=Math.floor(count*38/layers);
     const spark=(a.high+.4*a.mid)*s.spark*.01;
@@ -296,14 +308,18 @@ const Harmonics = (() => {
         const [x,y,z,b]=points[j];
         const xx=x*cy+y*sy,zz=y*cy-x*sy;
         const flicker=pow(.5+.5*cos(31*b+7*t),8)*spark;
-        const d=1.25+1.75*b+2*flicker;
-        ctx.globalAlpha=s.opacity*.01*clamp(.44+.28*zz+.35*flicker);
-        ctx.fillStyle=flicker>.65?"white":color;
-        ctx.fillRect(xx*scale,(zz*sx-z*cx)*scale,d,d);
+        const phase=31*b+k*2;
+        const flash=blink*cos(phase+15*t+4*zz);
+        const dx=drift*(.6*sin(7*t+phase)+.4*cos(5*t+6*z));
+        const dy=drift*(.6*cos(6*t+phase)+.4*sin(5*t+6*xx));
+        const d=(1.25+1.75*b+2*flicker+.7*Math.max(0,flash))*Math.sqrt(zoom);
+        ctx.globalAlpha=s.opacity*.01*clamp(.44+.28*zz+.35*flicker+.5*flash);
+        ctx.fillStyle=flicker+.8*flash>.65?"white":color;
+        ctx.fillRect((xx+dx)*scale-d/2,(zz*sx-z*cx+dy)*scale-d/2,d,d);
       }
     }
     ctx.restore();
-    line(ctx,0,0,5+6*a.hit,"#fff");
+    line(ctx,0,0,(5+6*a.hit)*Math.sqrt(zoom),"#fff");
     ctx.save();
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.shadowColor="#030613";ctx.shadowBlur=7;ctx.lineJoin="round";
@@ -312,14 +328,26 @@ const Harmonics = (() => {
       ctx.lineWidth=5;ctx.strokeStyle="#0b0d18";ctx.strokeText(str,x,y);
       ctx.fillStyle=ink;ctx.fillText(str,x,y);
     }
-    const exponent=String(e).split("").map(v=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(v)]).join("");
-    label(shell+exponent,-374,-14,69,color);
-    label(e+" / "+max+" e⁻",-374,48,28,"white");
-    label((index>=103?"≈ ":"")+pm+" pm",370,-18,44,"white");
-    ctx.fillStyle="#d7e4f4";ctx.fillRect(275,31,190,3);
-    for(let j=0;j<=5;j++) ctx.fillRect(275+j*38,26,2,13);
-    line(ctx,275+190*pm/500,32,9,color);
-    label("0",275,61,21,"white");label("500",465,61,21,"white");
+    if(s.showLeft){
+      const exponent=String(e).split("").map(v=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(v)]).join("");
+      const size=s.leftSize*.01;
+      ctx.save();
+      ctx.translate(-490+116*size,0);
+      ctx.scale(size,size);
+      label(shell+exponent,0,-14,69,color);
+      label(e+" / "+max+" e⁻",0,48,28,"white");
+      ctx.restore();
+    }
+    if(s.showRight){
+      const size=s.rightSize*.01;
+      ctx.translate(490-120*size,0);
+      ctx.scale(size,size);
+      label((index>=103?"≈ ":"")+pm+" pm",0,-18,44,"white");
+      ctx.fillStyle="#d7e4f4";ctx.fillRect(-95,31,190,3);
+      for(let j=0;j<=5;j++) ctx.fillRect(-95+j*38,26,2,13);
+      line(ctx,-95+190*pm/500,32,9,color);
+      label("0",-95,61,21,"white");label("500",95,61,21,"white");
+    }
     ctx.restore();
   }
   function draw(ctx,box,track,t,visual,fallback){
