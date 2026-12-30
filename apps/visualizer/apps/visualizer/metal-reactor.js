@@ -27,6 +27,9 @@ const MetalReactor = (() => {
     const n = 1024;
     const win = Float32Array.from({length:n}, (_, i) => 0.5 - 0.5 * Math.cos(tau * i / n));
     const re = new Float32Array(n), im = new Float32Array(n);
+    const leftRe=new Float32Array(160), leftIm=new Float32Array(160);
+    const stretch=new Float32Array(frames);
+    let baseline=0, articulation=0, displacement=0, speed=0;
     const edges = Array.from({length:bands+1}, (_, i) =>
       Math.min(n/2, Math.max(i+1, Math.round(40 * 270 ** (i / bands) * n / audio.sampleRate))));
     const mean = new Float32Array(2 * bands);
@@ -62,6 +65,10 @@ const MetalReactor = (() => {
           im.fill(0);
           fft(re, im);
         }
+        if (side===0) {
+          leftRe.set(re.subarray(0,160));
+          leftIm.set(im.subarray(0,160));
+        }
         for (let b = 0; b < bands; b++) {
           let power = 0;
           for (let k = edges[b]; k < edges[b+1]; k++) power += re[k] ** 2 + im[k] ** 2;
@@ -80,6 +87,34 @@ const MetalReactor = (() => {
           else air += target / 20;
         }
       }
+      // Estimate syllables from centered vowel energy and upper harmonics.
+      // Suppress wide accompaniment, isolated bass hits and broadband noise.
+      let body=0, presence=0, lateral=0, floor=0, peaks=0, last=0, prior=0;
+      for(let k=1;k<160;k++){
+        const center=(leftRe[k]+re[k])**2+(leftIm[k]+im[k])**2;
+        if(k<7) floor+=center;
+        else {
+          if(k<42) body+=center;
+          else presence+=center;
+          lateral+=(leftRe[k]-re[k])**2+(leftIm[k]-im[k])**2;
+          if(k>8 && last>prior && last>=center) peaks+=last;
+        }
+        prior=last;
+        last=center;
+      }
+      const total=body+presence;
+      const focus=total/(total+2*lateral+.18*floor+1);
+      const tone=unit((peaks/(total+1)-.29)*3.6);
+      const level=Math.sqrt(Math.min(body,12*presence))/n;
+      const voice=focus*tone*unit((level-.001)*26);
+      const onset=Math.max(0,voice-baseline);
+      baseline+=(voice-baseline)*.075;
+      articulation=Math.max(onset,articulation*.78);
+      // Damped spring at a fixed 60 Hz. No previous rendered frame is needed on seek.
+      const pull=unit(.55*voice+1.45*articulation);
+      speed+=.115*(pull-displacement)-.48*speed;
+      displacement+=speed;
+      stretch[f]=unit(displacement);
       const energy = bass * 0.35 + mid * 0.45 + air * 0.2;
       slow += (energy - slow) * (f < 30 ? 0.1 : 0.009);
       data[p] = bass;
@@ -102,7 +137,7 @@ const MetalReactor = (() => {
       future += (data[p] - future) * 0.075;
       data[p] -= Math.max(0, future - data[p] - 0.14) * 0.8;
     }
-    return { data, frames, pitches };
+    return { data, frames, pitches, stretch };
   }
 
   // Half contours run from the lower centre to the crown. Sample by distance

@@ -24,7 +24,7 @@ const Harmonics = (() => {
       ["tube","トーラスの太さ","Tube width",100,20,125,"%"],
       ["lift","格子の浮き上がり","Cell lift",100,0,200,"%"],
       ["wave","陰陽の波打ち","Boundary waves",100,0,200,"%"],
-      ["morph","形状変化の強さ","Morph depth",100,0,150,"%"],
+      ["morph","歌声による伸び（Auto）","Vocal stretch (Auto)",100,0,150,"%"],
       ["glow","発光","Glow",100,0,200,"%"],["trail","光の残像","Afterglow",60,0,150,"%"],
       ["amount","粒子の量","Particles",100,0,200,"%"],["distance","粒子の飛距離","Reach",100,0,200,"%"],
       ["size","粒子の大きさ","Particle size",100,0,300,"%"],opacity
@@ -138,11 +138,11 @@ const Harmonics = (() => {
     const [,dark,bright,gold]=palettes[palette];
     const notes=notesAt(track,t,s.trail);
     const spin=t*s.spin*.0026;
-    const phase=t*tau/24;
-    const open=clamp(s.morph*.01*(.62*(1-cos(phase))+.85*a.energy+.12*a.hit));
-    const unfold=s.mode ? Number(s.mode!==1) : open*open*(3-2*open);
-    const star=s.mode ? Number(s.mode===2) : clamp(.5+.65*sin(phase)+.6*a.energy);
-    const ax=s.x*tau/360+unfold*.95, ay=s.y*tau/360;
+    const pull=track ? (track.stretch?.[Math.floor(t*60)] ?? 0) : 0;
+    const stretch=s.mode ? 0 : clamp(s.morph*.01*pull);
+    const unfold=s.mode ? Number(s.mode!==1) : stretch*.72;
+    const star=s.mode ? Number(s.mode===2) : stretch*.65;
+    const ax=s.x*tau/360+(s.mode ? unfold*.95 : stretch*.72), ay=s.y*tau/360;
     const cx=cos(ax),sx=sin(ax),cy=cos(ay),sy=sin(ay);
     const pulse=1+.105*a.low+.05*a.hit;
     const light=s.glow*.01;
@@ -155,7 +155,7 @@ const Harmonics = (() => {
       const flower=.075+abs(h)*(.8+star*(.37*petals-.31))+.065*c;
       const r=(ring+(flower-ring)*unfold+lift)*pulse;
       const x=r*cos(u+spin),y=r*sin(u+spin);
-      const z=h*(.34*s.tube*.01*(1-unfold)+unfold*(.68+.09*c+.09*star*petals))+lift*h;
+      const z=h*(.34*s.tube*.01*(1-unfold)+unfold*(.68+.09*c+.09*star*petals)+.27*stretch)+lift*h;
       const y1=y*cx-z*sx,z1=y*sx+z*cx;
       return [(x*cy+z1*sy)*414,y1*414,(z1*cy-x*sy)];
     }
