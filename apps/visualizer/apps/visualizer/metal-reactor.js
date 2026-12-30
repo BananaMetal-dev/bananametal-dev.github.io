@@ -21,6 +21,9 @@ const MetalReactor = (() => {
     const channels = [audio.getChannelData(0), audio.getChannelData(audio.numberOfChannels > 1 ? 1 : 0)];
     const frames = Math.ceil(audio.duration * hz);
     const data = new Float32Array(frames * stride);
+    const pitches = new Float32Array(Math.ceil(frames/4)*12);
+    const pitchRe = new Float32Array(4096), pitchIm = new Float32Array(4096);
+    const windowPitch = Float32Array.from(pitchRe, (_,i)=>.5-.5*Math.cos(tau*i/4096));
     const n = 1024;
     const win = Float32Array.from({length:n}, (_, i) => 0.5 - 0.5 * Math.cos(tau * i / n));
     const re = new Float32Array(n), im = new Float32Array(n);
@@ -31,6 +34,26 @@ const MetalReactor = (() => {
     let slow = 0, lastKick = -12, deadline = performance.now() + 12;
     for (let f = 0; f < frames; f++) {
       const p = f * stride, start = Math.round(f * audio.sampleRate / hz) - n/2;
+      // Resolve pitch classes from local spectral peaks at 15 Hz, independent of display FPS.
+      if (f%4===0) {
+        const offset = f/4*12;
+        for (let j=0;j<4096;j++) {
+          const k=start+n/2+j-2048;
+          pitchRe[j]=((channels[0][k]||0)+(channels[1][k]||0))*.5*windowPitch[j];
+        }
+        pitchIm.fill(0);
+        fft(pitchRe,pitchIm);
+        for (let j=10;j<=360;j++) pitchRe[j]=Math.hypot(pitchRe[j],pitchIm[j]);
+        for (let j=11;j<360;j++) {
+          const a=pitchRe[j-1], b=pitchRe[j], c=pitchRe[j+1];
+          if (b<1 || b<=a || b<=c) continue;
+          const frequency=(j+.5*(a-c)/(a-2*b+c))*audio.sampleRate/4096;
+          const note=Math.round(69+12*Math.log2(frequency/440))%12;
+          pitches[offset+note]=Math.max(pitches[offset+note],b);
+        }
+        const peak=Math.max(12,...pitches.subarray(offset,offset+12));
+        for (let j=0;j<12;j++) pitches[offset+j]/=peak;
+      }
       let bass = 0, attack = 0, mid = 0, air = 0;
       for (let side = 0; side < 2; side++) {
         const samples = channels[side];
@@ -79,7 +102,7 @@ const MetalReactor = (() => {
       future += (data[p] - future) * 0.075;
       data[p] -= Math.max(0, future - data[p] - 0.14) * 0.8;
     }
-    return { data, frames };
+    return { data, frames, pitches };
   }
 
   // Half contours run from the lower centre to the crown. Sample by distance

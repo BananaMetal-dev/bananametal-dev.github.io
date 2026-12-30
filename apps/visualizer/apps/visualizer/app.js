@@ -236,6 +236,16 @@
         defaults: { barCount: 96, topLine: false }
       },
       {
+        id:"yin_yang", kind:"visualizer_shape",
+        label:{ja:"Yin Yang（陰陽）",en:"Yin Yang"},
+        defaults:{barCount:96,topLine:false}
+      },
+      {
+        id:"electron", kind:"visualizer_shape",
+        label:{ja:"電子軌道（Orbital）",en:"Electron Orbitals"},
+        defaults:{barCount:120,topLine:false}
+      },
+      {
         id: "low_end_emphasis",
         kind: "response_profile",
         label: { ja: "低域強調", en: "Low-End Emphasis" },
@@ -483,7 +493,7 @@
   ];
 
   function usesScore(id) {
-    return ["metal_reactor","black_hole","white_hole","sol","pendulum","wave_sieve","calabi_yau"].includes(id);
+    return ["metal_reactor","black_hole","white_hole","sol","pendulum","wave_sieve","calabi_yau","yin_yang","electron"].includes(id);
   }
 
   function designKey() {
@@ -603,6 +613,13 @@
     if (designPanel.hidden) return;
     const en = currentLanguage === "en";
     const panelKey = currentLanguage + visual.shapeId;
+    if (Harmonics.fields[visual.shapeId]) {
+      const yin = visual.shapeId==="yin_yang";
+      els.barCountLabel.textContent = yin ? (en?"Hex density":"六角形の密度") : (en?"Point density":"点群の密度");
+      Harmonics.panel(designPanel,visual,en,designLanguage!==panelKey);
+      designLanguage=panelKey;
+      return;
+    }
     if (visual.shapeId === "calabi_yau") {
       els.barCountLabel.textContent = en ? "Mesh detail" : "網目の精細度";
       els.colorSelect.querySelector('[value="white_ice_blue"]').textContent = en ? "Prism" : "プリズム";
@@ -724,6 +741,14 @@
   designPanel.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
+    const current=state.project.visualizer;
+    if (Harmonics.fields[current.shapeId]) {
+      delete current.parameters[current.shapeId];
+      current.colorId=els.colorSelect.value="white_ice_blue";
+      syncDesign();
+      drawPreview();
+      return;
+    }
     if (state.project.visualizer.shapeId === "calabi_yau") {
       for (const [key] of calabiFields) delete state.project.visualizer.parameters[key];
       syncDesign();
@@ -777,6 +802,14 @@
     drawPreview();
   });
   designPanel.addEventListener("input", ({target}) => {
+    if (target.dataset.effect) {
+      const visual=state.project.visualizer;
+      const settings=visual.parameters[visual.shapeId] ??= {};
+      settings[target.dataset.effect]=target.type==="checkbox" ? target.checked : Number(target.value);
+      syncDesign();
+      drawPreview();
+      return;
+    }
     if (calabiFields.some(([key]) => key === target.id)) {
       state.project.visualizer.parameters[target.id] = target.valueAsNumber;
       syncDesign();
@@ -2415,7 +2448,11 @@
     const accent = typeof color.accent === "string" ? color.accent : "#ddf6ff";
     const peak = typeof color.peak === "string" ? color.peak : "#ffffff";
     if (usesScore(state.project.visualizer.shapeId)) {
-      if (state.project.visualizer.shapeId === "calabi_yau") {
+      if (Harmonics.fields[state.project.visualizer.shapeId]) {
+        const visual=state.project.visualizer;
+        Harmonics.draw(ctx,readVisualizerBounds(width,height),track,renderTime || 0,visual,
+          file && !track ? readVisualizerValues(renderTime,renderAudioBuffer) : null);
+      } else if (state.project.visualizer.shapeId === "calabi_yau") {
         const visual = state.project.visualizer;
         MetalReactor.drawCalabi(ctx, readVisualizerBounds(width,height), track, renderTime || 0,
           visual.parameters, visual.colorId === "monochrome", getEntry(visual.responseProfileId)?.defaults,
@@ -3388,6 +3425,7 @@
     if (!Number.isFinite(loadedProject.watermark.positionY)) loadedProject.watermark.positionY = 0.84;
     delete loadedProject.watermark.position;
     const parameters = loadedProject.visualizer.parameters;
+    Harmonics.validate(parameters);
     for (const [key,,,max] of calabiFields) {
       if (Number.isFinite(parameters[key])) parameters[key] = clamp(Math.round(parameters[key]),0,max);
       else delete parameters[key];
